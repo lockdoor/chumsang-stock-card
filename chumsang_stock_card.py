@@ -1,0 +1,90 @@
+import pytds
+import pandas as pd
+from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.styles import Font, PatternFill, Alignment
+
+import sys
+from datetime import date, datetime
+
+if len(sys.argv) > 1:
+    try:
+        # Validate date format to prevent invalid input and add a layer of security
+        SELECT_DATE = datetime.combine(date.fromisoformat(sys.argv[1]), datetime.min.time())
+    except ValueError:
+        sys.exit("Error: Invalid date format. Please use YYYY-MM-DD (e.g., 2026-03-10).")
+else:
+    SELECT_DATE = datetime.combine(date.today(), datetime.min.time())
+
+# String version for the output filename
+SELECT_DATE_STR = SELECT_DATE.strftime('%Y-%m-%d')
+
+# IMPORTANT: You MUST specify tds_version=pytds.tds_base.TDS71 for SQL Server 2000
+with pytds.connect(
+    server='192.168.10.254', 
+    database='chumsang', 
+    user='python_script', 
+    password='chumsang',
+    port=1433,
+    tds_version=pytds.tds_base.TDS71  # <--- Critical for SQL Server 2000 (v8.00)
+) as conn:
+    with conn.cursor() as cursor:
+        sql_query = """
+            SELECT 
+                s.ProductCode, 
+                MAX(p.ProductNameT) as ProductNameT, 
+                MAX(p.QtyStock) as QtyStock, 
+                SUM(s.QtyIn) as QtyIn, 
+                SUM(s.QtyOut) as QtyOut
+            FROM ttStockCard as s
+            LEFT JOIN tmProduct as p
+            ON s.ProductCode = p.ProductCode
+            WHERE s.DocDate = %s
+            GROUP BY s.ProductCode
+            ORDER BY s.ProductCode"""
+        # Execute query using parameterized inputs to prevent SQL Injection
+        cursor.execute(sql_query, (SELECT_DATE,))
+        columns = [desc[0] for desc in cursor.description]
+        df = pd.DataFrame.from_records(cursor.fetchall(), columns=columns)
+
+        # requirement 2026-03-17 user want to watch all product balance
+        sql_query_all_products = """
+            SELECT
+                ProductCode,
+                ProductNameT,
+                QtyStock
+            FROM tmProduct
+            ORDER BY QtyStock DESC"""
+        cursor.execute(sql_query_all_products)
+        columns_all_products = [desc[0] for desc in cursor.description]
+        df_all_products = pd.DataFrame.from_records(cursor.fetchall(), columns=columns_all_products)
+
+
+df['DateBal'] = df['QtyIn'] - df['QtyOut']
+df['BeforeDeduct'] = df['QtyStock'] - df['DateBal']
+
+output_file = f'stock_card_{SELECT_DATE_STR}.xlsx'
+
+with pd.ExcelWriter(output_file, engine='openpyxl') as writer:
+    df.to_excel(writer, sheet_name='Stock Card', index=None)
+    stock_card_sheet: Worksheet = writer.sheets['Stock Card']
+    stock_card_sheet.column_dimensions['A'].width = 15  # ProductCode
+    stock_card_sheet.column_dimensions['B'].width = 30  # ProductNameT
+    stock_card_sheet.column_dimensions['C'].width = 12  # QtyStock
+    stock_card_sheet.column_dimensions['D'].width = 12  # QtyIn
+    stock_card_sheet.column_dimensions['E'].width = 12  # QtyOut
+    stock_card_sheet.column_dimensions['F'].width = 12  # DateBal
+    stock_card_sheet.column_dimensions['G'].width = 14  # BeforeDeduct
+    for cell in stock_card_sheet[1]:
+            cell.font = Font(bold=True, color='FFFFFF', size=12)
+            cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+            cell.alignment = Alignment(horizontal='center', vertical='top', wrap_text=True)
+
+    df_all_products.to_excel(writer, sheet_name='All Products', index=None)
+    all_products_sheet: Worksheet = writer.sheets['All Products']
+    all_products_sheet.column_dimensions['A'].width = 15  # ProductCode
+    all_products_sheet.column_dimensions['B'].width = 30  # ProductNameT
+    all_products_sheet.column_dimensions['C'].width = 12  # QtyStock
+    for cell in all_products_sheet[1]:
+            cell.font = Font(bold=True, color='FFFFFF', size=12)
+            cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+            cell.alignment = Alignment(horizontal='center', vertical='top', wrap_text=True)
