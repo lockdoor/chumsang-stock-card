@@ -64,6 +64,36 @@ df['BeforeDeduct'] = df['QtyStock'] - df['DateBal']
 
 output_file = f'stock_card_{SELECT_DATE_STR}.xlsx'
 
+# requirement 2026-03-18 user want to watch specific 20 products
+WEG = ['5001', '5002', '15929', '15829', '6801', '6802', '6803', '6804', '6806', '68029',
+       '2164', '2501', '2488', '24886', '1191', '1181', '8981', '6891']
+WEG_product_code = [f'WEG{code}' for code in WEG]
+
+HB = ['10', '15', '20', '30', '40']
+HB_product_code = [f'HB{code}A' for code in HB]
+
+WNG = ['5001', '5002', '15923', '6801', '6802', '6803', '6804', '6806']
+WNG_product_code = [f'WNG{code}' for code in WNG]
+
+WEG_H = ['15929', '1191', '2164']
+WEG_H_product_code = [f'WEG{code}H' for code in WEG_H]
+
+WEG_ORTHER = [
+    'WEG5531MB', 'WEG5531MH', 
+    'WEG6801MB', 'WEG6801MH',
+    'WEG6802MB', 'WEG6802MH',
+    'WEG6803MB', 'WEG6803MH',]
+
+select_products = []
+select_products += WEG_product_code
+select_products += HB_product_code
+select_products += WNG_product_code
+select_products += WEG_H_product_code
+select_products += WEG_ORTHER
+specific_product_df = df_all_products[df_all_products['ProductCode'].isin(select_products)]
+specific_product_df.sort_values(by='ProductCode', inplace=True)
+
+# Save to Excel with formatting
 with pd.ExcelWriter(output_file, engine='openpyxl') as writer:
     df.to_excel(writer, sheet_name='Stock Card', index=None)
     stock_card_sheet: Worksheet = writer.sheets['Stock Card']
@@ -85,6 +115,16 @@ with pd.ExcelWriter(output_file, engine='openpyxl') as writer:
     all_products_sheet.column_dimensions['B'].width = 30  # ProductNameT
     all_products_sheet.column_dimensions['C'].width = 12  # QtyStock
     for cell in all_products_sheet[1]:
+            cell.font = Font(bold=True, color='FFFFFF', size=12)
+            cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+            cell.alignment = Alignment(horizontal='center', vertical='top', wrap_text=True)
+    
+    specific_product_df.to_excel(writer, sheet_name='Specific Products', index=None)
+    specific_products_sheet: Worksheet = writer.sheets['Specific Products']
+    specific_products_sheet.column_dimensions['A'].width = 15  # ProductCode
+    specific_products_sheet.column_dimensions['B'].width = 30  # ProductNameT
+    specific_products_sheet.column_dimensions['C'].width = 12  # QtyStock
+    for cell in specific_products_sheet[1]:
             cell.font = Font(bold=True, color='FFFFFF', size=12)
             cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
             cell.alignment = Alignment(horizontal='center', vertical='top', wrap_text=True)
