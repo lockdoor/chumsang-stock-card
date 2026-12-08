@@ -60,6 +60,8 @@ uv run python chumsang_stock_card_v2.py --current-date
 uv run python chumsang_stock_card_v2.py
 ```
 
+กำหนดโฟลเดอร์สำหรับรายงานที่สร้างอัตโนมัติของทั้ง v2 และสคริปต์เดิมด้วย `OUTPUT_DIR` ใน `.env` ได้ เช่น `OUTPUT_DIR=..` จะบันทึกไว้ในโฟลเดอร์แม่ของโปรเจกต์ เพราะ path สัมพัทธ์อ้างอิงจากโฟลเดอร์โปรเจกต์ ไม่ใช่ตำแหน่งที่เปิด terminal หากไม่กำหนดหรือเว้นว่าง จะสร้างโฟลเดอร์ `output` ในโปรเจกต์ให้อัตโนมัติ บน Windows ใช้ได้ทั้ง path สัมพัทธ์ เช่น `OUTPUT_DIR=..\reports` หรือ path แบบ absolute เช่น `OUTPUT_DIR=C:/StockCard/reports`; relative path ย้ายโปรเจกต์ไปเครื่องอื่นได้สะดวกกว่า ส่วน absolute path เหมาะเมื่อกำหนดตำแหน่งจัดเก็บตายตัว `--output` ยังคงระบุไฟล์ปลายทางโดยตรงสำหรับ v2 และมีลำดับความสำคัญเหนือ `OUTPUT_DIR`
+
 วันที่รับเป็น ISO 8601 (`YYYY-MM-DD` หรือ `YYYY-MM-DDTHH:MM:SS`) วันสิ้นสุดเป็น inclusive; ค่า `YYYY-MM-DD` หรือ datetime ที่เวลาเที่ยงคืนจะครอบคลุมทั้งวัน ส่วน datetime ที่มีเวลาอื่นใช้เวลานั้นเป็นขอบเขตสิ้นสุด `--current-date` จะ query ตั้งแต่เที่ยงคืนตามเวลาท้องถิ่นของเครื่องจนถึงเวลาปัจจุบันที่เริ่มสร้างรายงาน และใช้ร่วมกับ `--from-date` หรือ `--to-date` ไม่ได้ ถ้ามีเฉพาะ `--from-date` จะ query ถึงเวลาปัจจุบัน ถ้ามีเฉพาะ `--to-date` จะ query ตั้งแต่ต้นข้อมูลถึงวันนั้น และถ้าไม่ระบุทั้งคู่จะ query ทุกข้อมูลของ SKU ใน template
 
 ระหว่าง query จะแสดงสถานะเป็น batch และจำกัด timeout ต่อ query 60 วินาที ปรับได้ด้วย `CHUMSANG_DB_QUERY_TIMEOUT` ใน `.env` การค้นหา SKU ใช้ parameterized `IN` กับ index ของ `ProductCode` ในฐานข้อมูลเดิม

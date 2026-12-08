@@ -14,6 +14,7 @@ from openpyxl import load_workbook
 
 
 DEFAULT_TEMPLATE = Path(__file__).with_name("stock_card_template.xlsx")
+DEFAULT_OUTPUT_DIR = Path(__file__).with_name("output")
 PRODUCT_LOOKUP_BATCH_SIZE = 500
 MOVEMENT_QUERY_BATCH_SIZE = 100
 DEFAULT_QUERY_TIMEOUT_SECONDS = 60
@@ -396,7 +397,10 @@ def _excel_number(value: Decimal) -> int | float:
     return float(value)
 
 
-def _default_output_path(template_path: Path, bounds: DateBounds) -> Path:
+def _default_output_path(
+    output_dir: Path,
+    bounds: DateBounds,
+) -> Path:
     if bounds.start_inclusive is None and bounds.end_exclusive is None and bounds.end_inclusive is None:
         period = "all"
     else:
@@ -409,7 +413,7 @@ def _default_output_path(template_path: Path, bounds: DateBounds) -> Path:
             end = "open"
         period = f"{start}_to_{end}"
 
-    base = template_path.parent / f"stock_card_{period}.xlsx"
+    base = output_dir / f"stock_card_{period}.xlsx"
     candidate = base
     suffix = 2
     while candidate.exists():
@@ -494,13 +498,19 @@ def generate_report(
     *,
     template_path: Path = DEFAULT_TEMPLATE,
     output_path: Path | None = None,
+    output_dir: Path | None = None,
     connection_factory: ConnectionFactory = pytds.connect,
     now: datetime | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> Path:
     bounds = resolve_date_bounds(from_date, to_date, now=now)
     template_skus = read_template_skus(template_path)
-    destination = output_path or _default_output_path(template_path, bounds)
+    if output_path is None:
+        destination_dir = output_dir or DEFAULT_OUTPUT_DIR
+        destination_dir.mkdir(parents=True, exist_ok=True)
+        destination = _default_output_path(destination_dir, bounds)
+    else:
+        destination = output_path
     _validate_output_path(template_path, destination)
     all_skus = [
         sku
@@ -521,6 +531,15 @@ def generate_report(
         stock_data,
         bounds,
     )
+
+
+def _configured_output_dir(value: str | None) -> Path:
+    if value is None or not value.strip():
+        return DEFAULT_OUTPUT_DIR
+    directory = Path(value).expanduser()
+    if not directory.is_absolute():
+        directory = Path(__file__).parent / directory
+    return directory.resolve()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -563,6 +582,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             database,
             template_path=args.template,
             output_path=args.output,
+            output_dir=_configured_output_dir(os.environ.get("OUTPUT_DIR")),
             now=current_time,
             progress=print,
         )

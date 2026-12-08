@@ -88,7 +88,17 @@ with pytds.connect(
 df['DateBal'] = df['QtyIn'] - df['QtyOut']
 df['BeforeDeduct'] = df['QtyStock'] - df['DateBal']
 
-output_file = f'stock_card_{SELECT_DATE_STR}.xlsx'
+output_dir_value = os.getenv("OUTPUT_DIR")
+if output_dir_value and output_dir_value.strip():
+    output_dir = Path(output_dir_value).expanduser()
+    if not output_dir.is_absolute():
+        output_dir = Path(__file__).parent / output_dir
+    output_dir = output_dir.resolve()
+else:
+    output_dir = Path(__file__).with_name("output")
+output_dir.mkdir(parents=True, exist_ok=True)
+
+output_file = output_dir / f'stock_card_{SELECT_DATE_STR}.xlsx'
 
 # requirement 2026-03-18 user want to watch specific 20 products
 WEG = ['5001', '5002', '15929', '15829', '6801', '6802', '6803', '6804', '6806', '68029',

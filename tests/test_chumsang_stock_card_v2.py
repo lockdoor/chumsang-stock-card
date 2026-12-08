@@ -89,6 +89,7 @@ def test_current_date_cli_queries_from_local_midnight_through_now(
         return Path("report.xlsx")
 
     monkeypatch.setattr(chumsang_stock_card_v2, "datetime", FixedDateTime)
+    monkeypatch.setenv("OUTPUT_DIR", "..")
     monkeypatch.setattr(
         DatabaseConfig,
         "from_environment",
@@ -102,6 +103,7 @@ def test_current_date_cli_queries_from_local_midnight_through_now(
     assert calls["to_date"] == current_time
     assert calls["now"] == current_time
     assert calls["database"] is database
+    assert calls["output_dir"] == Path(chumsang_stock_card_v2.__file__).resolve().parent.parent
     assert "Report written to report.xlsx" in capsys.readouterr().out
 
 
@@ -159,6 +161,13 @@ def test_existence_query_uses_product_code_index_and_parameters() -> None:
     assert "FROM tmProduct" in query
     assert "product.ProductCode IN (CONVERT(VARCHAR(30), %s))" in query
     assert parameters == ("SKU%_[A",)
+
+
+def test_output_directory_configuration_is_project_relative() -> None:
+    project_dir = Path(chumsang_stock_card_v2.__file__).resolve().parent
+
+    assert chumsang_stock_card_v2._configured_output_dir(None) == project_dir / "output"
+    assert chumsang_stock_card_v2._configured_output_dir("..") == project_dir.parent
 
 
 def _make_template(path: Path) -> None:
@@ -279,6 +288,29 @@ def test_generate_report_fills_template_without_modifying_source(tmp_path: Path)
     finally:
         source.close()
         report.close()
+
+
+def test_generate_report_creates_and_uses_default_output_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    template = tmp_path / "template.xlsx"
+    output_dir = tmp_path / "generated" / "output"
+    _make_template(template)
+    monkeypatch.setattr(chumsang_stock_card_v2, "DEFAULT_OUTPUT_DIR", output_dir)
+    database = DatabaseConfig("server", "database", "user", "password")
+
+    result = generate_report(
+        datetime(2026, 12, 1),
+        datetime(2026, 12, 2),
+        database,
+        template_path=template,
+        connection_factory=_FakeConnection(),
+    )
+
+    assert output_dir.is_dir()
+    assert result.parent == output_dir
+    assert result.is_file()
 
 
 def test_generate_report_refuses_to_overwrite_template(tmp_path: Path) -> None:
