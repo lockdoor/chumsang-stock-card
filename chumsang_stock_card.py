@@ -1,10 +1,35 @@
 import pytds
 import pandas as pd
+import os
+from pathlib import Path
+from dotenv import load_dotenv
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.styles import Font, PatternFill, Alignment
 
 import sys
 from datetime import date, datetime
+
+load_dotenv(Path(__file__).with_name(".env"), override=False)
+
+required_database_settings = (
+    "CHUMSANG_DB_SERVER",
+    "CHUMSANG_DB_NAME",
+    "CHUMSANG_DB_USER",
+    "CHUMSANG_DB_PASSWORD",
+)
+missing_database_settings = [
+    setting for setting in required_database_settings if not os.getenv(setting)
+]
+if missing_database_settings:
+    sys.exit(
+        "Error: Missing database settings in .env: "
+        + ", ".join(missing_database_settings)
+    )
+
+try:
+    DB_PORT = int(os.getenv("CHUMSANG_DB_PORT", "1433"))
+except ValueError:
+    sys.exit("Error: CHUMSANG_DB_PORT must be an integer.")
 
 if len(sys.argv) > 1:
     try:
@@ -20,11 +45,12 @@ SELECT_DATE_STR = SELECT_DATE.strftime('%Y-%m-%d')
 
 # IMPORTANT: You MUST specify tds_version=pytds.tds_base.TDS71 for SQL Server 2000
 with pytds.connect(
-    server='192.168.10.254', 
-    database='chumsang', 
-    user='python_script', 
-    password='chumsang',
-    port=1433,
+    server=os.environ["CHUMSANG_DB_SERVER"],
+    database=os.environ["CHUMSANG_DB_NAME"],
+    user=os.environ["CHUMSANG_DB_USER"],
+    password=os.environ["CHUMSANG_DB_PASSWORD"],
+    port=DB_PORT,
+    readonly=True,
     tds_version=pytds.tds_base.TDS71  # <--- Critical for SQL Server 2000 (v8.00)
 ) as conn:
     with conn.cursor() as cursor:

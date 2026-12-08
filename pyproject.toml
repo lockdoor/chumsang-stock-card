@@ -1,0 +1,19 @@
+[project]
+name = "stock-card"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "openpyxl>=3.1.5",
+    "pandas>=3.0.1",
+    "python-dotenv>=1.2.4",
+    "python-tds>=1.17.1",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

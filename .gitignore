@@ -1,6 +1,11 @@
 venv
+.venv/
+.env
 .DS_Store
 *.pyc
 __pycache__/
 *.ipynb
+!workshop_sku_validation.ipynb
 *.xlsx
+!stock_card_template.xlsx
+!stock_card_template_original.xlsx
